@@ -173,20 +173,11 @@
     line-height: 1.65;
   }
 
-  &__showcase_grid {
-    padding-right: 0;
-    padding-left: 0;
-  }
-
   &__card_footer {
     display: grid;
     justify-items: center;
     width: 100%;
     margin-top: 0.95rem;
-  }
-
-  &__showcase_shelf {
-    padding-bottom: 0;
   }
 
   &__sections {
@@ -678,7 +669,6 @@
       display: block;
       margin-top: -0.38rem;
       font-size: 1.2rem;
-      line-height: 1;
       letter-spacing: 0.05em;
       color: white;
       height: 100%;
@@ -851,23 +841,12 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    &__showcase {
-      margin-top: var(--space-xl);
-      padding: 1.1rem 0 1.25rem;
-      border-radius: 1.4rem;
-    }
-
     &__showcase_header {
       margin-bottom: 1.35rem;
     }
 
     &__showcase_title {
       font-size: clamp(2rem, 9vw, 2.75rem);
-    }
-
-    &__showcase_grid {
-      padding-right: 0;
-      padding-left: 0;
     }
 
     &__filters {
@@ -971,11 +950,6 @@
       row-gap: var(--bookshelf-row-gap);
       padding-right: 0.5rem;
       padding-left: 0.5rem;
-    }
-
-    &__showcase_grid {
-      padding-right: 0;
-      padding-left: 0;
     }
 
     &__menu.dropdown {

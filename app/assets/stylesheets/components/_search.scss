@@ -388,8 +388,20 @@
   // a little depth without being heavy
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 
+  &:not(.search-results--loading):has(.books__showcase) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
   &--loading {
     min-height: 18rem;
+
+    > [data-search-response] {
+      display: none;
+    }
   }
 
   &__header {
@@ -463,6 +475,13 @@
   &__loading {
     display: grid;
     gap: var(--space-m);
+  }
+
+  &__loading-title {
+    margin: 0 0 var(--space-xs);
+    color: var(--color-text-header);
+    font-size: var(--font-size-l);
+    line-height: 1.4;
   }
 
   &__loading-book {

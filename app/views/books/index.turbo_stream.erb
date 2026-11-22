@@ -1,4 +1,4 @@
-<% bookshelf_slug = params[:bookshelf_slug].presence %>
+<% bookshelf_slug = local_assigns.fetch(:bookshelf_slug) { params[:bookshelf_slug].presence } %>
 
 <% if @user.present? && @slug.blank? && UserBook::USER_BOOK_STATUSES.include?(bookshelf_slug) %>
   <% section = user_bookshelf_sections(

@@ -134,6 +134,21 @@ RSpec.describe 'Saving from book details' do
     expect(response).to redirect_to(root_path)
   end
 
+  it 'restores the save controls after removing a book from its detail page' do
+    UserBook.create!(user:, book:, slug: UserBook::READ)
+    sign_in_as(user)
+
+    expect do
+      delete book_path(book), params: { source: 'book_show' }, as: :turbo_stream
+    end.to change(user.user_books, :count).by(-1)
+
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include("target=\"collection_actions_book_#{book.id}\"")
+    expect(parsed_body.css('.book__shelf_choices input[type="radio"]').size).to eq(3)
+    expect(parsed_body.css('.book__saved')).to be_empty
+    expect(response.body).not_to include('target="collection-summary"', 'books-shelf-section')
+  end
+
   it 'does not replace a removed book with another edition and can cancel safely' do
     begin_selection
     book.destroy!

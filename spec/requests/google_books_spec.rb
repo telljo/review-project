@@ -59,6 +59,7 @@ RSpec.describe 'Google Books' do
     expect(parsed_body.at_css('button.search__clear').key?('hidden')).to be true
     expect(parsed_body.at_css('input[name="query"]')['maxlength']).to eq('500')
     expect(parsed_body.at_css('[data-search-target="retryButton"]').key?('hidden')).to be true
+    expect(css_texts('template[data-search-target="loadingTemplate"] [role="status"]')).to include(a_string_including('Searching for books'))
   end
 
   it 'renders completed results for full-page searches without depending on JavaScript' do

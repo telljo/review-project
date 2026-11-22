@@ -96,4 +96,7 @@
   <p id="search-feedback" class="search__feedback" role="alert" data-search-target="feedback" <%= 'hidden' if @query_error.blank? %>><%= @query_error %></p>
   <button type="submit" form="google-books-search-form" class="btn btn--light search__retry" hidden data-search-target="retryButton">Retry search</button>
   <noscript><%= link_to 'Clear search', root_path, class: 'search__hint' %></noscript>
+  <template data-search-target="loadingTemplate">
+    <%= render 'loading_list' %>
+  </template>
 </div>

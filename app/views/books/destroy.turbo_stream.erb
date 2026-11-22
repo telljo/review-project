@@ -1,4 +1,9 @@
-<% if params[:source] == "book_show" %>
+<% if params[:source] == "bookshelf" %>
+  <%= render template: "books/index", formats: [:turbo_stream], locals: { bookshelf_slug: @removed_from_slug } %>
+  <%= turbo_stream.replace "collection-summary" do %>
+    <%= render "layouts/book_review_count" %>
+  <% end %>
+<% elsif params[:source] == "book_show" %>
   <%= turbo_stream.replace book_collection_actions_dom_id(@book) do %>
     <%= render "books/collection_actions", book: @book %>
   <% end %>

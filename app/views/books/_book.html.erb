@@ -58,6 +58,12 @@
                 params: { view_slug: local_assigns[:view_slug] },
                 form: { class: "books__action_form" } %>
           <% end %>
+          <%= button_to 'Remove from collection', book_path(book), method: :delete,
+              params: params.permit(:page, :read_page, :reading_page, :want_to_read_page).to_h.merge(
+                source: 'bookshelf', view_slug: local_assigns[:view_slug]
+              ),
+              class: 'dropdown__button dropdown__button--in-list dropdown__button--danger books__menu_action',
+              form: { class: 'books__action_form' } %>
         </div>
       </div>
     <% end %>

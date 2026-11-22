@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import SearchController from '../../app/javascript/controllers/search_controller.js'
 
 const controllers = []
+const loadingHtml = '<div class="search-results__loading">Searching books</div>'
 afterEach(() => { controllers.splice(0).forEach(controller => controller.disconnect()) })
 
 function node() {
@@ -11,8 +12,10 @@ function node() {
   return {
     value: '', hidden: false, disabled: false, maxLength: 500, textContent: '',
     innerHTML: '', focused: false, querySelector: () => null, querySelectorAll: () => [],
+    prepend(fragment) { this.innerHTML = fragment.html + this.innerHTML },
     classList: {
       add: value => classes.add(value), remove: value => classes.delete(value),
+      contains: value => classes.has(value),
       toggle: (value, enabled) => enabled ? classes.add(value) : classes.delete(value)
     },
     setAttribute: (name, value) => attributes.set(name, value),
@@ -27,6 +30,8 @@ function setup(query = '', scope = 'title', preview = false) {
   const frame = node()
   frame.id = 'book-list'
   frame.innerHTML = '<p>Previous results</p>'
+  frame.querySelector = selector => selector === '.search-results__loading' && frame.innerHTML.includes(loadingHtml)
+    ? { remove() { frame.innerHTML = frame.innerHTML.replace(loadingHtml, '') } } : null
   globalThis.document = new EventTarget()
   document.documentElement = { hasAttribute: name => name === 'data-turbo-preview' && preview }
   document.getElementById = id => id === frame.id ? frame : null
@@ -35,6 +40,7 @@ function setup(query = '', scope = 'title', preview = false) {
   for (const name of SearchController.targets) {
     Object.defineProperty(controller, name + 'Target', { value: node() })
   }
+  controller.loadingTemplateTarget.content = { cloneNode: () => ({ html: loadingHtml }) }
   controller.searchInputTarget.value = query
   controller.scopeSelectTarget.value = scope
   controller.scopeSelectTarget.selectedOptions = [{ dataset: { placeholder: 'Book title', hint: 'Enter a book title.' } }]
@@ -49,6 +55,31 @@ function setup(query = '', scope = 'title', preview = false) {
 function action(target, detail = {}) {
   return { target, detail, prevented: false, preventDefault() { this.prevented = true } }
 }
+
+test('submitting shows the loading panel while retaining previous results for recovery', () => {
+  const { controller, frame } = setup('Dune')
+
+  controller.submit(action(controller.formTarget))
+
+  assert.equal(frame.classList.contains('search-results--loading'), true)
+  assert.equal(frame.getAttribute('aria-busy'), 'true')
+  assert.equal(frame.innerHTML, loadingHtml + '<p>Previous results</p>')
+  assert.equal(controller.submitButtonTarget.disabled, true)
+  assert.equal(controller.submitTextTarget.textContent, 'Searching…')
+})
+
+test('successful results replace the loader without restoring the previous results', () => {
+  const { controller, frame } = setup('Dune')
+  controller.submit(action(controller.formTarget))
+  frame.innerHTML = '<p>New matching books</p>'
+
+  controller.hideLoading(action(frame))
+
+  assert.equal(frame.innerHTML, '<p>New matching books</p>')
+  assert.equal(frame.classList.contains('search-results--loading'), false)
+  assert.equal(frame.getAttribute('aria-busy'), 'false')
+  assert.equal(controller.submitButtonTarget.disabled, false)
+})
 
 test('empty and whitespace queries cannot submit; empty Clear is hidden', () => {
   const { controller } = setup()
@@ -161,7 +192,7 @@ test('a stalled browser request stops, preserves results, and allows a manual re
   context.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 })
   const { controller, frame } = setup('Dune')
   controller.submit(action(controller.formTarget))
-  assert.equal(frame.innerHTML, '<p>Previous results</p>')
+  assert.equal(frame.innerHTML, loadingHtml + '<p>Previous results</p>')
   let stopped = false
   controller.submissionStarted(action(controller.formTarget, { formSubmission: { stop() { stopped = true } } }))
   context.mock.timers.tick(20000)
@@ -170,6 +201,8 @@ test('a stalled browser request stops, preserves results, and allows a manual re
   assert.equal(controller.retryButtonTarget.hidden, false)
   assert.equal(controller.submitButtonTarget.disabled, false)
   assert.equal(frame.getAttribute('aria-busy'), 'false')
+  assert.equal(frame.innerHTML, '<p>Previous results</p>')
+  assert.equal(frame.classList.contains('search-results--loading'), false)
 })
 
 test('an old or aborted request error cannot end a newer submission', () => {

@@ -3,7 +3,7 @@ import { Controller } from "@hotwired/stimulus"
 // Keep the form usable across Turbo renders, failed requests, and cached visits.
 export default class SearchController extends Controller {
   static targets = ["form", "searchInput", "scopeSelect", "clearButton", "spinner", "search",
-    "submitButton", "submitText", "hint", "feedback", "retryButton"]
+    "submitButton", "submitText", "hint", "feedback", "retryButton", "loadingTemplate"]
   static values = {
     clearUrl: String,
     frameId: { type: String, default: "book-list" },
@@ -118,7 +118,9 @@ export default class SearchController extends Controller {
     const frame = document.getElementById(this.frameIdValue)
     if (frame) {
       this.previousFrameHtml = frame.innerHTML
+      frame.classList.add("search-results--loading")
       frame.setAttribute("aria-busy", "true")
+      frame.prepend(this.loadingTemplateTarget.content.cloneNode(true))
     }
     this.timeoutId = setTimeout(() => {
       this.showRequestError("Search took too long. Your search is still here; try again.")
@@ -194,6 +196,7 @@ export default class SearchController extends Controller {
     clearTimeout(this.timeoutId)
     const frame = document.getElementById(this.frameIdValue)
     if (frame) {
+      frame.querySelector(".search-results__loading")?.remove()
       if (restore && this.previousFrameHtml !== null && frame.innerHTML !== this.previousFrameHtml) {
         frame.innerHTML = this.previousFrameHtml
       }
