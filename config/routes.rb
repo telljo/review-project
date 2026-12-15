@@ -8,7 +8,7 @@ Rails.application.routes.draw do
     get 'users', to: 'devise/sessions#new'
   end
 
-  devise_for :users, controllers: { sessions: 'users/sessions' }
+  devise_for :users, controllers: { sessions: 'users/sessions', registrations: 'users/registrations' }
   resource :book_selection, path: 'books/selection', only: %i[create show update destroy]
   resources :reviews
   resources :google_books do

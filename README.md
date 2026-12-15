@@ -5,9 +5,9 @@ the UI and PostgreSQL/Redis backing the app locally and in production.
 
 ## Requirements
 
-- Ruby 4.0.3
-- Bundler 4.0.6
-- Node.js 24.13.0 or newer within the 24.x series
+- Ruby 4.0.10
+- Bundler 4.0.22
+- Node.js 24.24.0 or newer within the 24.x series
 - Yarn 1.22.19
 - PostgreSQL
 - Redis
@@ -38,22 +38,27 @@ Set these environment variables in production:
 - `RAILS_MASTER_KEY`
 - `REDIS_URL`
 
-This app uses `local` Active Storage in production because it does not rely on
-persistent uploaded attachments.
+Fly forwards the original request scheme to Rails. Production enforces HTTPS,
+marks cookies secure and sends HSTS for 365 days on the requested host.
 
-If you later decide to support uploaded attachments in production, you will need
-to change the production Active Storage config and then set:
+Reviews support formatted text and links. Rails does not mount Active Storage
+routes, the editor omits the upload adapter, and review validation rejects
+embedded files and media. Setting storage credentials alone cannot enable uploads.
 
-- `ACTIVE_STORAGE_SERVICE`
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
-- `AWS_REGION`
-- `AWS_BUCKET`
+### Request limits
 
-When using S3-compatible storage such as Tigris, you can also set:
+| Activity | Limit | Grouped by |
+| --- | --- | --- |
+| Sign-in attempts | 10 per minute | IP address |
+| Registrations | 5 per hour | IP address |
+| Searches and selection lookups | 30 per minute | IP address |
+| Review writes | 20 per minute | Reader |
+| Collection writes across all shelves | 60 per minute | Reader |
 
-- `AWS_ENDPOINT`
-- `AWS_FORCE_PATH_STYLE=true`
+Excess requests return HTTP 429 with a `Retry-After` header. Production uses
+the existing `REDIS_URL` with a separate key namespace. During a Redis outage,
+limits apply independently on each server until the shared store recovers.
+Development and tests use in-memory counters.
 
 ## Deployment
 

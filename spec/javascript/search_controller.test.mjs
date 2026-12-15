@@ -284,3 +284,14 @@ test('previous results are retained only when the failed query and scope still m
     assert.equal(detail.textContent, retained ? 'Your previous results are still shown below.' : '')
   }
 })
+
+test('a local request limit preserves the search and explains when to retry', () => {
+  const { controller, frame } = setup('Dune')
+  controller.submit(action(controller.formTarget))
+  const event = action(controller.formTarget, { fetchResponse: { succeeded: false, response: { status: 429 } } })
+  controller.responseReceived(event)
+  assert.equal(event.prevented, true)
+  assert.equal(controller.searchInputTarget.value, 'Dune')
+  assert.equal(frame.innerHTML, '<p>Previous results</p>')
+  assert.match(controller.feedbackTarget.textContent, /Try again in a minute/)
+})

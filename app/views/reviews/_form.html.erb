@@ -33,7 +33,9 @@
         <%= hidden_field_tag :book_id, review.book.id, id: "#{form_key}_book_id" %>
       <% end %>
       <%= f.label :content, 'Your review', for: content_id, id: label_id %>
-      <%= f.rich_text_area :content, id: content_id,
+      <%# The standard Action Text helper requires Active Storage upload routes. %>
+      <%= f.hidden_field :content, id: "#{content_id}_input", value: review.editor_content %>
+      <%= tag.trix_editor id: content_id, input: "#{content_id}_input", class: 'trix-content',
           aria: { labelledby: label_id, describedby: (error_id if review.errors[:content].any?), invalid: review.errors[:content].any? } %>
     </div>
 

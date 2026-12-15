@@ -5,7 +5,10 @@ class Review < ApplicationRecord
   belongs_to :book
   has_rich_text :content
 
+  EMBED_SELECTOR = 'action-text-attachment, [data-trix-attachment], img, picture, video, audio, iframe, object, embed, svg'
+
   validates_presence_of :content
+  validate :no_embedded_media
 
   MAX_RATING = 5
 
@@ -14,4 +17,17 @@ class Review < ApplicationRecord
   scope :ordered, -> { order(id: :desc) }
 
   broadcasts_to ->(review) { [review.user, 'reviews'] }, inserts_by: :prepend
+
+  # Keep the text of a rejected draft without redisplaying the attachment.
+  def editor_content
+    content.body&.fragment&.replace(EMBED_SELECTOR) { '' }&.to_html
+  end
+
+  private
+
+  def no_embedded_media
+    return if content.body.nil? || content.body.fragment.find_all(EMBED_SELECTOR).empty?
+
+    errors.add(:content, 'cannot include attachments or embedded media')
+  end
 end

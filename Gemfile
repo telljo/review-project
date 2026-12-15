@@ -3,9 +3,9 @@
 source 'https://rubygems.org'
 git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 
-ruby '4.0.3'
+ruby '4.0.10'
 
-gem 'devise', github: 'heartcombo/devise', branch: 'main'
+gem 'devise', '~> 5.0.4'
 
 gem 'googlebooks'
 
@@ -16,7 +16,7 @@ gem 'rubocop', require: false
 gem 'requestjs-rails'
 
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
-gem 'rails', '~> 8.1.3'
+gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 
 # The original asset pipeline for Rails [https://github.com/rails/sprockets-rails]
 gem 'sprockets-rails'

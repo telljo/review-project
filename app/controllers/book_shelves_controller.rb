@@ -6,6 +6,7 @@ class BookShelvesController < ApplicationController
   before_action :set_book
   before_action :remember_selection, unless: :user_signed_in?
   before_action :authenticate_user!
+  limit_requests :collection, only: :update, by: :reader_id
 
   def update
     @selected_slug = params[:slug]

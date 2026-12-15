@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class GoogleBooksController < ApplicationController
+  limit_requests :search, only: :search
+
   RECENTLY_ADDED_LIMIT = 9
   QUERY_LIMIT = 500
   SEARCH_SCOPES = {

@@ -4,6 +4,8 @@ module Users
   class SessionsController < Devise::SessionsController
     include Devise::Controllers::Rememberable
 
+    limit_requests :login, only: :create
+
     def create
       self.resource = warden.authenticate!(auth_options)
       set_flash_message!(:notice, :signed_in)

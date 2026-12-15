@@ -47,7 +47,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          bundler: 4.0.6
+          bundler: 4.0.22
           bundler-cache: true
 
       - name: Set up Node
