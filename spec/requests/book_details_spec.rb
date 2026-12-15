@@ -27,7 +27,7 @@ RSpec.describe 'Saving from book details' do
   end
 
   it 'keeps the exact book through invalid login without another ISBN lookup' do
-    Book.create!(isbn: 9780261103345, title: 'Another Edition', author: 'Someone Else')
+    Book.create!(isbn: 9780261103351, title: 'Another Edition', author: 'Someone Else')
     expect(GoogleBooksSearch).not_to receive(:call)
     begin_selection
     expect(response).to redirect_to(new_user_registration_path)
@@ -55,7 +55,7 @@ RSpec.describe 'Saving from book details' do
     expect(response.body).to include(book.title, 'Back to book')
     expect(css_texts('.devise-form__error[role="alert"]')).to include(a_string_including('Password'))
     post user_registration_path, params: {
-      user: { username: 'new-detail-reader', email: 'new-detail@example.com', password: 'password', password_confirmation: 'password' }
+      user: { username: 'new-detail-reader', email: 'new-detail@example.com', password: RequestSpecHelpers::TEST_PASSWORD, password_confirmation: RequestSpecHelpers::TEST_PASSWORD }
     }
     expect(response).to redirect_to(book_selection_path)
     resume_selection
@@ -139,7 +139,7 @@ RSpec.describe 'Saving from book details' do
     begin_selection
     follow_redirect!
     old_id = parsed_body.at_css('#book-selection-cancel input[name="selection_id"]')['value']
-    other = Book.create!(isbn: 9780261103345, title: 'Newer Choice', author: 'Someone Else')
+    other = Book.create!(isbn: 9780261103351, title: 'Newer Choice', author: 'Someone Else')
     post book_selection_path, params: { book_id: other.id }
     delete book_selection_path, params: { selection_id: old_id }
     expect(response).to redirect_to(new_user_session_path)

@@ -5,6 +5,21 @@ class TurboFailureApp < Devise::FailureApp
   def skip_format?
     %w[html turbo_stream */*].include? request_format.to_s
   end
+
+  # Devise detects an idle session before the shelf controller can remember
+  # the choice. Resume with the same confirmation used for expired cookies.
+  def redirect
+    route = request.path_parameters
+    if warden_message == :timeout && route[:controller] == 'book_shelves' && route[:action] == 'update'
+      slug = request.params['slug'].presence_in(UserBook::USER_BOOK_STATUSES)
+      if slug
+        path = Rails.application.routes.url_helpers.book_path(route[:id], resume_shelf: slug, anchor: 'save-to-shelf')
+        return redirect_to path, status: :see_other
+      end
+    end
+
+    super
+  end
 end
 
 # Assuming you have not yet modified this file, each configuration option below
@@ -173,7 +188,7 @@ Devise.setup do |config|
 
   # ==> Configuration for :rememberable
   # The time the user will be remembered without asking for credentials again.
-  # config.remember_for = 2.weeks
+  config.remember_for = 2.weeks
 
   # Invalidates all the remember me tokens when the user signs out.
   config.expire_all_remember_me_on_sign_out = true
@@ -183,11 +198,11 @@ Devise.setup do |config|
 
   # Options to be passed to the created cookie. For instance, you can set
   # secure: true in order to force SSL only cookies.
-  # config.rememberable_options = {}
+  config.rememberable_options = { secure: Rails.env.production?, httponly: true, same_site: :lax }
 
   # ==> Configuration for :validatable
   # Range for password length.
-  config.password_length = 6..128
+  config.password_length = 15..72
 
   # Email regex used to validate email formats. It simply asserts that
   # one (and only one) @ exists in the given string. This is mainly
@@ -197,7 +212,7 @@ Devise.setup do |config|
   # ==> Configuration for :timeoutable
   # The time you want to timeout the user session without activity. After this
   # time the user will be asked for credentials again. Default is 30 minutes.
-  # config.timeout_in = 30.minutes
+  config.timeout_in = 30.minutes
 
   # ==> Configuration for :lockable
   # Defines which strategy will be used to lock an account.

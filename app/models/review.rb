@@ -8,6 +8,7 @@ class Review < ApplicationRecord
   EMBED_SELECTOR = 'action-text-attachment, [data-trix-attachment], img, picture, video, audio, iframe, object, embed, svg'
 
   validates_presence_of :content
+  validate :content_length, if: -> { content.body.present? }
   validate :no_embedded_media
 
   MAX_RATING = 5
@@ -24,6 +25,10 @@ class Review < ApplicationRecord
   end
 
   private
+
+  def content_length
+    errors.add(:content, 'cannot exceed 50,000 characters including formatting.') if content.body.to_html.length > 50_000
+  end
 
   def no_embedded_media
     return if content.body.nil? || content.body.fragment.find_all(EMBED_SELECTOR).empty?

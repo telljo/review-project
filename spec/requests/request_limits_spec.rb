@@ -21,7 +21,7 @@ RSpec.describe 'Request limits' do
 
   it 'limits registration separately from login and other clients' do
     5.times { post user_registration_path, params: { user: { username: 'Test' } } }
-    params = { user: { username: 'new-reader', email: 'new@example.com', password: 'password', password_confirmation: 'password' } }
+    params = { user: { username: 'new-reader', email: 'new@example.com', password: RequestSpecHelpers::TEST_PASSWORD, password_confirmation: RequestSpecHelpers::TEST_PASSWORD } }
     expect { post user_registration_path, params: }.not_to change(User, :count)
     expect(response).to have_http_status(:too_many_requests)
     expect(response.headers['Retry-After']).to eq('3600')

@@ -16,7 +16,7 @@ RSpec.describe 'Shelf session recovery with CSRF protection' do
 
   def submit_login
     post user_session_path, params: { authenticity_token: parsed_body.at_css('meta[name="csrf-token"]')['content'],
-                                      user: { email: user.email, password: 'password' } }
+                                      user: { email: user.email, password: RequestSpecHelpers::TEST_PASSWORD } }
   end
 
   before do

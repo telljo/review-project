@@ -26,7 +26,7 @@ RSpec.describe 'Book selections' do
 
     post user_registration_path, params: {
       user: { username: 'new-reader', email: 'new-reader@example.com',
-              password: 'password', password_confirmation: 'password' }
+              password: RequestSpecHelpers::TEST_PASSWORD, password_confirmation: RequestSpecHelpers::TEST_PASSWORD }
     }
     expect(response).to redirect_to(book_selection_path)
     follow_redirect!

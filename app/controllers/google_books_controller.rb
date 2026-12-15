@@ -60,22 +60,11 @@ class GoogleBooksController < ApplicationController
     google_book_results = GoogleBooksSearch.call(google_books_query, count: remaining, raise_on_error: true)
 
     google_book_results.each do |gbook|
-      next unless gbook.isbn.present?
-      next if @search_results.any? { |result| normalized_isbn_value(result.isbn) == normalized_isbn_value(gbook.isbn) }
+      book = Book.from_google(gbook)
+      next unless book
+      next if @search_results.any? { |result| result.isbn == book.isbn }
 
-      new_book = Book.new(
-        title: gbook.title,
-        author: gbook.authors,
-        description: gbook.description,
-        isbn: gbook.isbn
-      )
-
-      # This *shouldn't* trigger another API call; image_link is derived from the item,
-      # but keep an eye on it if the gem does something clever.
-      img = gbook.image_link(zoom: 5, curl: true)
-      new_book.image_link = img if img.present?
-
-      @search_results << new_book
+      @search_results << book
     end
   rescue GoogleBooksSearch::Unavailable => e
     @search_error = e
@@ -112,10 +101,6 @@ class GoogleBooksController < ApplicationController
 
   def normalized_isbn_query
     @query.to_s.gsub(/[^0-9Xx]/, "")
-  end
-
-  def normalized_isbn_value(value)
-    value.to_s.gsub(/[^0-9Xx]/, "").downcase
   end
 
   def search_query_param

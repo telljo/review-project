@@ -143,19 +143,20 @@ RSpec.describe 'Books' do
     it 'adds a searched book without refetching Google Books' do
       user = create_user(email: 'collector@example.com', username: 'collector')
       sign_in_as(user)
-      allow(GoogleBooksSearch).to receive(:call).and_raise('GoogleBooksSearch should not be called from books#create')
+      result = GoogleBooks::Item.new('volumeInfo' => {
+                                       'title' => 'The Brothers Karamazov', 'authors' => ['Fyodor Dostoevsky'],
+                                       'industryIdentifiers' => [{ 'type' => 'ISBN_13', 'identifier' => '9780140449266' }]
+                                     })
+      expect(GoogleBooksSearch).to receive(:call).once.and_return([result])
+      get search_google_books_path(query: 'Karamazov')
+      form = parsed_body.css('.search-results__actions form').find { |node| node.text.include?('Want to read') }
+      expect(form.at_css('input[name="book[title]"]')).to be_nil
+      fields = form.css('input').to_h { |input| [input['name'], input['value']] }
+      params = Rack::Utils.parse_nested_query(URI.encode_www_form(fields))
+      params['book']['title'] = 'Unverified title'
 
       expect do
-        post books_path, params: {
-          book: {
-            isbn: '9780140449266',
-            title: 'The Brothers Karamazov',
-            author: 'Fyodor Dostoevsky',
-            description: 'A family drama and philosophical novel.',
-            image_link: 'https://example.com/cover.jpg',
-            slug: UserBook::WANT_TO_READ
-          }
-        }
+        post form['action'], params:
       end.to change(Book, :count).by(1).and change(UserBook, :count).by(1)
 
       book = Book.find_by!(isbn: 9780140449266)

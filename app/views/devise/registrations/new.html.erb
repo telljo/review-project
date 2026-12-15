@@ -1,6 +1,7 @@
 <div class="devise-form">
   <h1>Sign up</h1>
   <%= render 'book_selections/context' %>
+  <p class="devise-form__notice">Anyone can see your username, shelves, reading status and reviews. Your email stays private.</p>
 
   <div class="devise-form__content">
     <%= simple_form_for(resource, as: resource_name, url: registration_path(resource_name),
@@ -32,8 +33,8 @@
         <%= f.input :password,
                     label: false,
                     required: true,
-                    input_html: { autocomplete: "new-password", aria: { describedby: 'signup-password-hint' } } %>
-        <p id="signup-password-hint" class="hint"><%= @minimum_password_length %> characters minimum</p>
+                    input_html: { autocomplete: "new-password", minlength: @minimum_password_length, aria: { describedby: 'signup-password-hint' } } %>
+        <p id="signup-password-hint" class="hint">Use a unique passphrase of at least <%= @minimum_password_length %> characters, up to 72 bytes.</p>
         <%= f.label :password_confirmation %>
         <%= f.input :password_confirmation,
                     label: false,

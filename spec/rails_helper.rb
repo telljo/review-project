@@ -16,6 +16,8 @@ rescue ActiveRecord::PendingMigrationError => e
 end
 
 module RequestSpecHelpers
+  TEST_PASSWORD = 'Three rivers cross the hill'
+
   def parsed_body
     Nokogiri::HTML5(response.body)
   end
@@ -28,8 +30,8 @@ module RequestSpecHelpers
     User.create!(
       email:,
       username:,
-      password: 'password',
-      password_confirmation: 'password'
+      password: TEST_PASSWORD,
+      password_confirmation: TEST_PASSWORD
     )
   end
 
@@ -37,15 +39,17 @@ module RequestSpecHelpers
     post user_session_path, params: {
       user: {
         email: user.email,
-        password: 'password'
+        password: TEST_PASSWORD
       }
     }
   end
 
   def create_books(prefix:, count:, isbn_offset: 0)
     Array.new(count) do |index|
+      prefix_digits = (978_000_000_000 + isbn_offset + index).to_s
+      checksum = prefix_digits.chars.each_slice(2).sum { |a, b| a.to_i + (3 * b.to_i) }
       Book.create!(
-        isbn: 9_780_000_000_000 + isbn_offset + index,
+        isbn: "#{prefix_digits}#{-checksum % 10}",
         title: "#{prefix} #{index + 1}",
         author: "#{prefix} Author"
       )

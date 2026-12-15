@@ -13,7 +13,7 @@
 %>
 <% card_content = capture do %>
   <div class="books__cover_wrap">
-    <%= image_tag(book.image_link.presence || "no_cover.gif",
+    <%= image_tag(book.cover_url.presence || "no_cover.gif",
       class: "books__cover_image",
       loading: "lazy",
       alt: '') %>

@@ -10,7 +10,7 @@ class BookSelectionsController < ApplicationController
     return select_existing_book if params[:book_id].present?
 
     isbn = params[:isbn].to_s.strip
-    unless isbn.match?(/\A\d{1,13}\z/)
+    unless Book.valid_isbn?(isbn)
       redirect_to root_path, alert: 'Choose a book with an ISBN to save it.'
       return
     end
@@ -127,9 +127,6 @@ class BookSelectionsController < ApplicationController
 
   def selected_google_book(isbn)
     result = GoogleBooksSearch.call("isbn:#{isbn}", count: 1).find { |book| book.isbn.to_s == isbn }
-    return unless result
-
-    Book.new(isbn: isbn, title: result.title, author: Array(result.authors).join(', '),
-             description: result.description, image_link: result.image_link(zoom: 5, curl: true))
+    Book.from_google(result) if result
   end
 end

@@ -9,7 +9,7 @@ RSpec.describe 'User sessions' do
     post user_session_path, params: {
       user: {
         email: user.email,
-        password: 'password',
+        password: RequestSpecHelpers::TEST_PASSWORD,
         remember_me: '1'
       }
     }
@@ -26,7 +26,7 @@ RSpec.describe 'User sessions' do
     post user_session_path, params: {
       user: {
         email: user.email,
-        password: 'password',
+        password: RequestSpecHelpers::TEST_PASSWORD,
         remember_me: '0'
       }
     }
