@@ -2,6 +2,8 @@
 
 class BookSelectionsController < ApplicationController
   before_action :authenticate_user!, only: %i[show update]
+  limit_requests :search, only: %i[show update]
+  limit_requests :collection, only: :update, by: :reader_id
   before_action :load_selection, only: %i[show update]
 
   def create

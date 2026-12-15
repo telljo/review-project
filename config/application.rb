@@ -12,6 +12,8 @@ module ReviewEditor
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
+    # Reviews support formatted text only. Don't expose storage or upload routes.
+    config.active_storage.draw_routes = false
 
     # Configuration for the application, engines, and railties goes here.
     #

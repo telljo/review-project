@@ -69,6 +69,7 @@ RSpec.configure do |config|
   end
 
   config.include RequestSpecHelpers, type: :request
+  config.before(:each, type: :request) { RequestLimits::STORE.clear }
 
   config.filter_rails_from_backtrace!
 end

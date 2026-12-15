@@ -3,6 +3,7 @@
 # Controller for the Reviews
 class ReviewsController < ApplicationController
   before_action :authenticate_user!, except: %i[index show]
+  limit_requests :reviews, only: %i[create update destroy], by: :reader_id
   before_action :set_review, only: :show
   before_action :set_owned_review, only: %i[edit update destroy]
 

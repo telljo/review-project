@@ -6,6 +6,8 @@ class BooksController < ApplicationController
   USER_BOOKS_PER_SECTION = 16
 
   before_action :authenticate_user!, only: %i[create destroy move]
+  limit_requests :collection, only: %i[create destroy move], by: :reader_id
+  limit_requests :search, only: :select
   before_action :set_user_book, only: %i[move destroy]
 
   def index

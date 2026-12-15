@@ -132,7 +132,10 @@ export default class SearchController extends Controller {
     this.activeResponse = event.detail.fetchResponse.response
     if (!event.detail.fetchResponse.succeeded) {
       event.preventDefault()
-      this.showRequestError("Search couldn't finish right now. Your search is still here; try again.")
+      const message = this.activeResponse.status === 429
+        ? "Too many searches. Your search is still here. Try again in a minute."
+        : "Search couldn't finish right now. Your search is still here; try again."
+      this.showRequestError(message)
     }
   }
 
