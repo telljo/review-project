@@ -63,7 +63,7 @@ RSpec.describe 'Saving from book details' do
     expect(UserBook.count).to eq(0)
   end
 
-  it 'retains the shelf choice when a session has expired' do
+  it 'retains the shelf choice for a signed-out submission with a valid token' do
     patch shelve_book_path(book), params: { slug: UserBook::READING, intent: 'save' }
     expect(response).to redirect_to(new_user_session_path)
     sign_in_as(user)
@@ -128,10 +128,26 @@ RSpec.describe 'Saving from book details' do
 
   it 'cancels to the originating book and clears the handoff' do
     begin_selection
-    delete book_selection_path
+    follow_redirect!
+    delete book_selection_path, params: { selection_id: parsed_body.at_css('#book-selection-cancel input[name="selection_id"]')['value'] }
     expect(response).to redirect_to(book_path(book))
     sign_in_as(user)
     expect(response).to redirect_to(root_path)
+  end
+
+  it 'preserves the newer book when cancelling from an old registration tab' do
+    begin_selection
+    follow_redirect!
+    old_id = parsed_body.at_css('#book-selection-cancel input[name="selection_id"]')['value']
+    other = Book.create!(isbn: 9780261103345, title: 'Newer Choice', author: 'Someone Else')
+    post book_selection_path, params: { book_id: other.id }
+    delete book_selection_path, params: { selection_id: old_id }
+    expect(response).to redirect_to(new_user_session_path)
+    follow_redirect!
+    expect(response.body).to include('Your selection changed.', other.title)
+    sign_in_as(user)
+    follow_redirect!
+    expect(response).to redirect_to(book_path(other, anchor: 'save-to-shelf'))
   end
 
   it 'restores the save controls after removing a book from its detail page' do
@@ -156,7 +172,7 @@ RSpec.describe 'Saving from book details' do
     sign_in_as(user)
     get book_selection_path
     expect(response.body).to include("We couldn't load your selected book.")
-    delete book_selection_path
+    delete book_selection_path, params: { selection_id: parsed_body.at_css('input[name="selection_id"]')['value'] }
     expect(response).to redirect_to(books_path)
   end
 end

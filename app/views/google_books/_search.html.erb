@@ -1,3 +1,6 @@
+<%# Turbo snapshots the outgoing frame with its loader before turbo:before-cache.
+    Restore search history from its URL instead. %>
+<% turbo_exempts_page_from_cache %>
 <% home_variant = local_assigns.fetch(:home_variant, false) %>
 
 <div

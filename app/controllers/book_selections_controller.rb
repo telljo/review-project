@@ -13,62 +13,74 @@ class BookSelectionsController < ApplicationController
       return
     end
 
-    session[:book_selection] = {
+    remember_book_selection(
       'isbn' => isbn,
       'title' => params[:title].to_s.truncate(200),
       'query' => params[:query].to_s.truncate(200),
       'scope' => params[:scope].presence_in(GoogleBooksController::SEARCH_SCOPES.keys) || 'title'
-    }
+    )
     destination = user_signed_in? ? book_selection_path : new_user_registration_path
     redirect_to destination, status: :see_other
   end
 
   def show
-    redirect_to book_path(@book, anchor: 'save-to-shelf') if detail_selection? && @book
+    return unless @book&.persisted?
+
+    if detail_selection?
+      redirect_to book_path(@book, anchor: 'save-to-shelf')
+    elsif current_user.user_books.exists?(book: @book)
+      open_saved_book
+    end
   end
 
   def update
-    if detail_selection? && @book
-      redirect_to book_path(@book, anchor: 'save-to-shelf'), status: :see_other
-      return
-    end
-
-    unless @book
-      render :show, status: :unprocessable_entity
-      return
-    end
-
     @selected_slug = params[:slug]
-    ActiveRecord::Base.transaction do
-      @book.save!
-      user_book = current_user.user_books.find_or_initialize_by(book: @book)
-      user_book.update!(slug: @selected_slug)
+    if @book.nil? || @book.missing_metadata?
+      session[:book_selection]['slug'] = @selected_slug.presence_in(UserBook::USER_BOOK_STATUSES)
+      render :show, status: :unprocessable_content
+      return
     end
+
+    membership = current_user.shelve!(@book, slug: @selected_slug)
+    @book = membership.book
+    return open_saved_book unless membership.previously_new_record?
+
     session.delete(:book_selection)
     redirect_to user_books_path(username: current_user.username, slug: @selected_slug),
                 notice: "#{@book.title} was added to #{UserBook::SLUGS_READABLE.fetch(@selected_slug)}.",
                 status: :see_other
   rescue ActiveRecord::RecordInvalid
     flash.now[:alert] = "We couldn't save that book. Choose a shelf and try again."
-    render :show, status: :unprocessable_entity
+    render :show, status: :unprocessable_content
   end
 
   def destroy
+    pending_id = session.dig(:book_selection, 'selection_id')
+    return redirect_to root_path, status: :see_other unless pending_id
+
+    if params[:selection_id] != pending_id
+      destination = user_signed_in? ? book_selection_path : new_user_session_path
+      redirect_to destination, alert: 'Your selection changed. Check the book before cancelling.', status: :see_other
+      return
+    end
+
     selection = session.delete(:book_selection)
-    if selection&.fetch('book_id', nil).present?
+    if selection['book_id'].present?
       book = Book.find_by(id: selection['book_id'])
       redirect_to book ? book_path(book) : books_path, status: :see_other
       return
     end
 
-    search_path = search_google_books_path(
-      query: selection&.fetch('query', nil),
-      scope: selection&.fetch('scope', nil)
-    )
+    search_path = search_google_books_path(query: selection['query'], scope: selection['scope'])
     redirect_to search_path, status: :see_other
   end
 
   private
+
+  def open_saved_book
+    session.delete(:book_selection)
+    redirect_to book_path(@book, anchor: 'save-to-shelf'), status: :see_other
+  end
 
   def select_existing_book
     book = Book.find_by(id: params[:book_id])
@@ -77,22 +89,34 @@ class BookSelectionsController < ApplicationController
       return
     end
 
-    session[:book_selection] = { 'book_id' => book.id, 'title' => book.title.truncate(200) }
-    destination = user_signed_in? ? book_path(book, anchor: 'save-to-shelf') : new_user_registration_path
+    slug = params[:slug].presence_in(UserBook::USER_BOOK_STATUSES)
+    remember_book_selection('book_id' => book.id, 'title' => book.title.truncate(200), 'slug' => slug)
+    destination = if user_signed_in?
+                    book_path(book, anchor: 'save-to-shelf')
+                  elsif slug
+                    new_user_session_path
+                  else
+                    new_user_registration_path
+                  end
     redirect_to destination, status: :see_other
   end
 
   def load_selection
     selection = session[:book_selection]
-    if selection.present?
-      @book = if detail_selection?
-                Book.find_by(id: selection['book_id'])
-              else
-                Book.find_by(isbn: selection['isbn']) || selected_google_book(selection['isbn'])
-              end
-    else
-      redirect_to root_path
+    return redirect_to root_path unless selection
+
+    # A second tab can replace the session selection while this form is open.
+    if action_name == 'update' && (detail_selection? || params[:isbn] != selection['isbn'])
+      redirect_to book_selection_path, alert: 'Your selection changed. Check the book before saving.', status: :see_other
+      return
     end
+
+    @selected_slug = selection['slug']
+    @book = if detail_selection?
+              Book.find_by(id: selection['book_id'])
+            else
+              Book.find_by(isbn: selection['isbn']) || selected_google_book(selection['isbn'])
+            end
   end
 
   def detail_selection?
@@ -100,7 +124,7 @@ class BookSelectionsController < ApplicationController
   end
 
   def selected_google_book(isbn)
-    result = GoogleBooksSearch.call("isbn:#{isbn}", count: 1).find { |book| book.isbn.to_s.to_i == isbn.to_i }
+    result = GoogleBooksSearch.call("isbn:#{isbn}", count: 1).find { |book| book.isbn.to_s == isbn }
     return unless result
 
     Book.new(isbn: isbn, title: result.title, author: Array(result.authors).join(', '),

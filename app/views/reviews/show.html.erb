@@ -41,6 +41,7 @@
             <%= button_to "Delete",
                           review_path(@review),
                           method: :delete,
+                          form: { data: { turbo: false } },
                           class: "btn btn--danger btn--medium" %>
 
             <%= link_to "Edit review",

@@ -9,6 +9,23 @@ class User < ApplicationRecord
 
   validates :email, uniqueness: true
   validates :username, presence: true, uniqueness: true
+  validates :username, exclusion: { in: %w[books google_books reviews users], message: 'is reserved' },
+                       if: :will_save_change_to_username?
+
+  # Serialize saves from search and book details. Only an explicit move may
+  # change the shelf of a book the reader has already saved.
+  def shelve!(book, slug:, move: false)
+    with_lock do
+      unless book.persisted?
+        book = Book.find_or_create_by!(isbn: book.isbn) do |edition|
+          edition.assign_attributes(book.attributes.slice('title', 'author', 'description', 'image_link'))
+        end
+      end
+      membership = user_books.find_or_initialize_by(book:)
+      membership.update!(slug:) if membership.new_record? || move
+      membership
+    end
+  end
 
   def name
     email.split('@').first.capitalize

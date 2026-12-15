@@ -26,7 +26,8 @@ watcher, the CSS watcher, and Redis when needed.
 
 - `bin/setup` installs gems and JS packages, then prepares the database.
 - `bin/dev` starts the local development stack.
-- `bundle exec rspec` runs the test suite.
+- `bundle exec rspec` runs the Rails tests.
+- `yarn test:js` runs the JavaScript tests.
 - `bundle exec rubocop` runs the Ruby linter.
 
 ## Production configuration

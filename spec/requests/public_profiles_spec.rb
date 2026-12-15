@@ -5,6 +5,35 @@ require 'rails_helper'
 RSpec.describe 'Public reading profiles' do
   let(:user) { create_user(email: 'profile-reader@example.com', username: 'profile-reader') }
 
+  %w[ana.smith book_selection].each do |username|
+    it "opens the profile, reviews and saved shelf for #{username}" do
+      reader = create_user(email: 'reader@example.com', username:)
+      book = create_books(prefix: 'Example', count: 1).first
+      Review.create!(user: reader, book:, rating: 5, content: 'A favourite.')
+      get reviews_path
+      get parsed_body.at_css('.review__user_link')['href']
+      expect(css_texts('h1')).to eq([username])
+      get user_reviews_path(reader)
+      expect(css_texts('.books__profile_link')).to eq([username])
+
+      post book_selection_path, params: { isbn: book.isbn, title: book.title }
+      sign_in_as(reader)
+      patch book_selection_path, params: { isbn: book.isbn, slug: UserBook::READING }
+      expect(response).to redirect_to(user_books_path(reader, slug: UserBook::READING))
+      follow_redirect!
+      expect(css_texts('.books__title')).to eq([book.title])
+      expect(css_texts('.books__profile_link')).to eq([username])
+    end
+  end
+
+  it 'rejects new usernames claimed by application routes' do
+    %w[users reviews books google_books].each do |username|
+      reader = User.new(username:)
+      reader.validate
+      expect(reader.errors[:username]).to include('is reserved')
+    end
+  end
+
   it 'shows bounded shelf previews and recent reviews from only this reader' do
     UserBook::USER_BOOK_STATUSES.each do |slug|
       create_user_books(user:, prefix: slug, slug:, count: 4)
@@ -61,6 +90,9 @@ RSpec.describe 'Public reading profiles' do
     sign_in_as(user)
     get user_books_path(username: user.username)
     expect(response.body).to include('Drop a book here', 'data-sortable-url')
+    expect(css_texts('.books__section_hint')).to eq(['Drag books between shelves or use the book menu to move them.'])
+    get user_books_path(username: user.username, slug: UserBook::READ)
+    expect(css_texts('.books__section_hint')).to eq(['Use the book menu to move a book to another shelf.'])
   end
 
   it 'returns not found for an unknown reader' do

@@ -9,7 +9,7 @@ Rails.application.routes.draw do
   end
 
   devise_for :users, controllers: { sessions: 'users/sessions' }
-  resource :book_selection, only: %i[create show update destroy]
+  resource :book_selection, path: 'books/selection', only: %i[create show update destroy]
   resources :reviews
   resources :google_books do
     collection do
@@ -27,7 +27,9 @@ Rails.application.routes.draw do
     end
     resources :reviews, only: %i[index]
   end
-  get ':username', to: 'users#show', as: 'user'
-  get ':username/books', to: 'books#index', as: 'user_books'
-  get ':username/reviews', to: 'reviews#index', as: 'user_reviews'
+  constraints username: %r{[^/]+} do
+    get ':username', to: 'users#show', as: 'user', format: false
+    get ':username/books', to: 'books#index', as: 'user_books'
+    get ':username/reviews', to: 'reviews#index', as: 'user_reviews'
+  end
 end

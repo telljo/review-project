@@ -104,4 +104,22 @@ RSpec.describe 'Accessible review ratings' do
     expect(response).to redirect_to(reviews_path)
     expect(review.reload.book_id).to eq(book.id)
   end
+
+  it 'redirects after deleting a standalone review and removes inline reviews in place' do
+    sign_in_as(user)
+    get review_path(review)
+    form = parsed_body.at_css('.form__buttons form')
+    expect(form['data-turbo']).to eq('false')
+    delete form['action']
+    expect(response).to have_http_status(:see_other)
+    expect(response).to redirect_to(reviews_path)
+    follow_redirect!
+    expect(response.body).not_to include('A considered reading note.')
+
+    inline = Review.create!(user:, book:, rating: 4, content: 'An inline review.')
+    get reviews_path
+    expect(parsed_body.at_css("#review_#{inline.id} form")['data-turbo']).to be_nil
+    delete review_path(inline), as: :turbo_stream
+    expect(parsed_body.at_css('turbo-stream[action="remove"]')['target']).to eq("review_#{inline.id}")
+  end
 end

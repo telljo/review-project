@@ -31,6 +31,8 @@
 <div class="books__item" data-id="<%= book.id %>">
   <article class="books__card">
     <% if show_actions %>
+      <% page_key = local_assigns[:view_slug].present? ? 'page' : "#{current_shelf_slug}_page" %>
+      <% shelf_params = { view_slug: local_assigns[:view_slug], page_key => local_assigns[:shelf_page] } %>
       <div class="books__menu dropdown" data-controller="dropdown">
         <button type="button"
                 class="books__menu_button"
@@ -55,13 +57,11 @@
                 move_book_path(book, slug: slug),
                 method: :patch,
                 class: "dropdown__button dropdown__button--in-list books__menu_action",
-                params: { view_slug: local_assigns[:view_slug] },
+                params: shelf_params,
                 form: { class: "books__action_form" } %>
           <% end %>
           <%= button_to 'Remove from collection', book_path(book), method: :delete,
-              params: params.permit(:page, :read_page, :reading_page, :want_to_read_page).to_h.merge(
-                source: 'bookshelf', view_slug: local_assigns[:view_slug]
-              ),
+              params: shelf_params.merge(source: 'bookshelf'),
               class: 'dropdown__button dropdown__button--in-list dropdown__button--danger books__menu_action',
               form: { class: 'books__action_form' } %>
         </div>

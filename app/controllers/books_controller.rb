@@ -31,9 +31,7 @@ class BooksController < ApplicationController
     respond_to do |format|
       format.turbo_stream do
         flash.now[:notice] = message
-        load_bookshelf_state(user: current_user, slug: params[:view_slug])
-        @moved_from_slug = previous_slug
-        @moved_to_slug = @user_book.slug
+        reload_bookshelf(previous_slug)
       end
       format.html do
         redirect_back fallback_location: current_user_collection_path,
@@ -75,23 +73,20 @@ class BooksController < ApplicationController
     slug = attrs.delete(:slug)
     @search_result_footer_id = params[:search_result_footer_id]
 
-    ActiveRecord::Base.transaction do
-      @book = Book.find_or_initialize_by(isbn: attrs[:isbn])
-      @book.assign_attributes(attrs) if @book.new_record?
-      @book.save!
-
-      user_book = current_user.user_books.find_or_initialize_by(book: @book)
-      user_book.slug = slug
-      user_book.save!
-    end
+    @book = Book.new(attrs)
+    membership = current_user.shelve!(@book, slug:, move: params[:source] != 'search_results')
+    @book = membership.book
+    message = if membership.previously_new_record?
+                "#{@book.title} was added to your collection."
+              else
+                "#{@book.title} is on your #{UserBook::SLUGS_READABLE.fetch(membership.slug)} shelf."
+              end
 
     respond_to do |format|
-      format.html { redirect_to books_path, notice: "#{@book.title} was added to your collection." }
-      format.turbo_stream { flash.now[:notice] = "#{@book.title} was added to your collection." }
+      format.html { redirect_to books_path, notice: message }
+      format.turbo_stream { flash.now[:notice] = message }
     end
   rescue ActiveRecord::RecordInvalid
-    @book ||= Book.new(attrs.except(:isbn, :slug))
-
     respond_to do |format|
       format.html { render :new, status: :unprocessable_entity }
       format.turbo_stream do
@@ -112,10 +107,7 @@ class BooksController < ApplicationController
       format.html { redirect_to books_path, notice: "#{@book.title} was removed from your collection." }
       format.turbo_stream do
         flash.now[:notice] = "#{@book.title} was removed from your collection."
-        if params[:source] == 'bookshelf'
-          load_bookshelf_state(user: current_user, slug: params[:view_slug],
-                               pagination_request: bookshelf_removal_pagination_request)
-        end
+        reload_bookshelf(@removed_from_slug) if params[:source] == 'bookshelf'
       end
     end
   end
@@ -149,16 +141,18 @@ class BooksController < ApplicationController
     end
   end
 
-  def bookshelf_removal_pagination_request
+  # Pagy must build links to the collection GET, never the PATCH or DELETE.
+  def reload_bookshelf(previous_slug)
     pagination_params = params.permit(:page, :read_page, :reading_page, :want_to_read_page).to_h
     slug = params[:view_slug].presence
-    page_key = slug ? 'page' : "#{@removed_from_slug}_page"
-    count = user_books_for(slug || @removed_from_slug, user: current_user).count
+    page_key = slug ? 'page' : "#{previous_slug}_page"
+    count = user_books_for(slug || previous_slug, user: current_user).count
     last_page = [(count.to_f / USER_BOOKS_PER_SECTION).ceil, 1].max
     pagination_params[page_key] = pagination_params[page_key].to_i.clamp(1, last_page)
     pagination_params['slug'] = slug if slug
 
-    { base_url: request.base_url, path: user_books_path(username: current_user.username), params: pagination_params }
+    pagination_request = { base_url: request.base_url, path: user_books_path(username: current_user.username), params: pagination_params }
+    load_bookshelf_state(user: current_user, slug:, pagination_request:)
   end
 
   def load_paginated_bookshelf_sections(user, pagination_request: request)

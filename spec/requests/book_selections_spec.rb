@@ -35,7 +35,9 @@ RSpec.describe 'Book selections' do
     expect(parsed_body.css('input[type="radio"][name="slug"]').size).to eq(3)
     expect(Book.find_by(isbn: selection[:isbn])).to be_nil
 
-    patch book_selection_path, params: { slug: UserBook::READ }
+    isbn = parsed_body.at_css('.book-selection__form input[name="isbn"]')['value']
+    expect(isbn).to eq(selection[:isbn])
+    patch book_selection_path, params: { isbn:, slug: UserBook::READ }
 
     user = User.find_by!(username: 'new-reader')
     expect(response).to redirect_to(user_books_path(username: user.username, slug: UserBook::READ))
@@ -65,7 +67,8 @@ RSpec.describe 'Book selections' do
   it 'cancels back to the original search without redirecting a later login into the selection' do
     user = create_user(email: 'cancel@example.com', username: 'cancel-reader')
     choose_book
-    delete book_selection_path
+    follow_redirect!
+    delete book_selection_path, params: { selection_id: parsed_body.at_css('#book-selection-cancel input[name="selection_id"]')['value'] }
     expect(response).to redirect_to(search_google_books_path(query: 'Hobbit', scope: 'title'))
     sign_in_as(user)
     expect(response).to redirect_to(root_path)
@@ -92,11 +95,89 @@ RSpec.describe 'Book selections' do
     Book.create!(isbn: selection[:isbn], title: 'The Hobbit', author: 'J.R.R. Tolkien')
     choose_book
     sign_in_as(user)
-    patch book_selection_path, params: { slug: 'invalid-shelf' }
-    expect(response).to have_http_status(:unprocessable_entity)
+    patch book_selection_path, params: { isbn: selection[:isbn], slug: 'invalid-shelf' }
+    expect(response).to have_http_status(:unprocessable_content)
     expect(response.body).to include('Choose a shelf and try again.', 'The Hobbit')
     expect(user.books).to be_empty
-    patch book_selection_path, params: { slug: UserBook::WANT_TO_READ }
+    patch book_selection_path, params: { isbn: selection[:isbn], slug: UserBook::WANT_TO_READ }
     expect(user.user_books.first.slug).to eq(UserBook::WANT_TO_READ)
+  end
+
+  context 'when resuming a search selection' do
+    let(:reader) { create_user(email: 'returning@example.com', username: 'returning') }
+    let(:book) { Book.create!(isbn: selection[:isbn], title: selection[:title], author: 'J.R.R. Tolkien') }
+
+    it 'only cancels the current selection, even when the same edition is selected twice' do
+      book
+      choose_book
+      sign_in_as(reader)
+      follow_redirect!
+      old_id = parsed_body.at_css('input[name="selection_id"]')['value']
+      post book_selection_path, params: selection.merge(query: 'New search')
+      [old_id, nil].each do |selection_id|
+        delete book_selection_path, params: { selection_id: }
+        expect(response).to redirect_to(book_selection_path)
+        follow_redirect!
+        expect(response.body).to include('Your selection changed.', book.title)
+      end
+      delete book_selection_path, params: { selection_id: parsed_body.at_css('input[name="selection_id"]')['value'] }
+      expect(response).to redirect_to(search_google_books_path(query: 'New search', scope: 'title'))
+    end
+
+    it 'opens the existing shelf after login and requires an explicit move' do
+      membership = UserBook.create!(user: reader, book:, slug: UserBook::READ)
+      choose_book
+      sign_in_as(reader)
+      follow_redirect!
+      expect(response).to redirect_to(book_path(book, anchor: 'save-to-shelf'))
+      follow_redirect!
+      expect(css_texts('.book__saved')).to eq(['Saved to Read'])
+      expect(css_texts('.book__shelf_editor summary')).to eq(['Change shelf'])
+      expect(membership.reload.slug).to eq(UserBook::READ)
+      get book_selection_path
+      expect(response).to redirect_to(root_path)
+    end
+
+    it 'preserves a shelf assigned in another tab after the form was rendered' do
+      book
+      choose_book
+      sign_in_as(reader)
+      follow_redirect!
+      membership = UserBook.create!(user: reader, book:, slug: UserBook::READING)
+      patch book_selection_path, params: { isbn: selection[:isbn], slug: UserBook::WANT_TO_READ }
+      expect(response).to redirect_to(book_path(book, anchor: 'save-to-shelf'))
+      expect(membership.reload.slug).to eq(UserBook::READING)
+    end
+
+    it 'rejects a stale or missing ISBN without consuming the newer selection' do
+      book
+      choose_book
+      sign_in_as(reader)
+      follow_redirect!
+      old_isbn = parsed_body.at_css('.book-selection__form input[name="isbn"]')['value']
+      other = Book.create!(isbn: 9780141182803, title: 'The Trial', author: 'Franz Kafka')
+      post book_selection_path, params: { isbn: other.isbn, title: other.title }
+
+      [old_isbn, nil].each do |isbn|
+        patch book_selection_path, params: { isbn:, slug: UserBook::READ }
+        expect(response).to redirect_to(book_selection_path)
+        follow_redirect!
+        expect(response.body).to include('Your selection changed.', other.title)
+        expect(reader.books).to be_empty
+      end
+      patch book_selection_path, params: { isbn: other.isbn, slug: UserBook::READ }
+      expect(reader.books.reload).to eq([other])
+    end
+
+    it 'keeps the shelf choice when a temporary provider failure requires a retry' do
+      choose_book
+      sign_in_as(reader)
+      allow(GoogleBooksSearch).to receive(:call).and_return([])
+      patch book_selection_path, params: { isbn: selection[:isbn], slug: UserBook::READING }
+      expect(response).to have_http_status(:unprocessable_content)
+      book
+      get book_selection_path
+      expect(parsed_body.at_css('input[name="slug"][checked]')['value']).to eq(UserBook::READING)
+    end
   end
 end

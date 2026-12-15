@@ -44,7 +44,7 @@
 
     <% if @owner_view %>
       <p class="books__section_hint">
-          Drag or use the buttons to reorder or move books between shelves.
+        <%= @slug.present? ? 'Use the book menu to move a book to another shelf.' : 'Drag books between shelves or use the book menu to move them.' %>
       </p>
     <% end %>
   <% end %>

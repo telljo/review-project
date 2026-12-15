@@ -7,7 +7,7 @@
       <% if book.persisted? %>
         <%= link_to book.title, book_path(book), data: { turbo_frame: '_top' } %>
       <% else %>
-        <%= book.title %>
+        <%= book.title.presence || 'Title unavailable' %>
       <% end %>
     </h3>
     <% if book.author.present? %>
@@ -30,7 +30,9 @@
         <div class="search-result__description-text" tabindex="0" role="region" aria-label="Description of <%= book.title %>"><%= description %></div>
       </details>
     <% end %>
-    <% if local_assigns.fetch(:show_actions, true) %>
+    <% if book.missing_metadata? %>
+      <p class="search-result__footer">This edition is missing a title or author. Choose another edition to save.</p>
+    <% elsif local_assigns.fetch(:show_actions, true) %>
       <div class="books__card_footer search-result__footer">
         <%= render 'result_actions', book: book %>
       </div>

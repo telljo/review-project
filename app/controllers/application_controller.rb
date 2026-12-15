@@ -9,6 +9,10 @@ class ApplicationController < ActionController::Base
 
   private
 
+  def remember_book_selection(attributes)
+    session[:book_selection] = attributes.merge('selection_id' => SecureRandom.uuid)
+  end
+
   def after_sign_in_path_for(resource)
     session[:book_selection].present? ? book_selection_path : super
   end

@@ -20,7 +20,7 @@ export default class extends Controller {
       delay: 150,
       delayOnTouchOnly: true,
       preventOnFilter: false,
-      sort: true,
+      sort: false,
       scroll: true,
       bubbleScroll: true,
       scrollSensitivity: 80,
@@ -49,11 +49,20 @@ export default class extends Controller {
   }
 
   move(event) {
+    if (this.element.closest("#books-sections").dataset.movingBook) return false;
     this.setDropHover(event.to);
     return true;
   }
 
-  end(event) {
+  // Each shelf paginates independently via Turbo. Read the visible pages
+  // when submitting, since a neighbouring shelf may have changed.
+  preservePages({ formData }) {
+    this.element.closest("#books-sections").querySelectorAll("[data-shelf-page]").forEach(shelf => {
+      formData.set(shelf.dataset.shelfSlug + "_page", shelf.dataset.shelfPage);
+    });
+  }
+
+  async end(event) {
     delete document.body.dataset.sortingBooks;
     if (event.from) delete event.from.dataset.dragging;
     if (event.to) delete event.to.dataset.dragging;
@@ -61,28 +70,53 @@ export default class extends Controller {
     this.updateEmptyState(event.from);
     this.updateEmptyState(event.to);
 
-    const destination = event.to.dataset.sortableSourceId;
-    let slug = "";
+    if (event.from === event.to) return;
 
-    switch(destination) {
-      case "toReadList":
-        slug = "want_to_read"
-        break;
-      case "currentlyReadingList":
-        slug = "reading"
-        break;
-      case "readList":
-        slug = "read"
+    const sections = this.element.closest("#books-sections");
+    // Turbo restores a clone of the page. Cache only the last confirmed state.
+    const beforeCache = () => {
+      delete sections.dataset.movingBook;
+      this.restoreMove(event);
+    };
+    document.addEventListener("turbo:before-cache", beforeCache);
+    sections.dataset.movingBook = "true";
+    try {
+      const response = await this.saveMove(event);
+      if (response.ok && response.isTurboStream) return;
+    } catch {
+      // A network error needs the same rollback as a rejected move.
+    } finally {
+      document.removeEventListener("turbo:before-cache", beforeCache);
+      delete sections.dataset.movingBook;
     }
 
-    let id = event.item.dataset.id
-    let data = new FormData()
+    if (!sections.isConnected) return;
+    this.restoreMove(event);
+    const alert = document.createElement("div");
+    alert.className = "flash__message";
+    alert.setAttribute("role", "alert");
+    alert.dataset.controller = "removals";
+    alert.dataset.action = "animationend->removals#remove";
+    alert.textContent = "We couldn't confirm the move. Refresh your shelves and try again.";
+    document.getElementById("flash").prepend(alert);
+  }
 
-    data.append("position", event.newIndex + 1);
-    data.append("slug", slug);
+  restoreMove({ from, to, item, oldIndex }) {
+    if (!from.isConnected || item.parentNode !== to) return;
 
-    patch(this.data.get("url").replace(":id", id),{
+    from.insertBefore(item, from.children[oldIndex] || null);
+    this.updateEmptyState(from);
+    this.updateEmptyState(to);
+  }
+
+  saveMove(event) {
+    const data = new FormData();
+    this.preservePages({ formData: data });
+    data.set("slug", event.to.dataset.shelfSlug);
+
+    return patch(this.data.get("url").replace(":id", event.item.dataset.id), {
       body: data,
+      responseKind: "turbo-stream",
     })
   }
 

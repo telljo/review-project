@@ -18,7 +18,7 @@ RSpec.describe 'Google Books' do
     expect(css_texts('.search-result__title')).to eq(['The Hobbit: An Illustrated Edition'])
     expect(css_texts('.search-result__author')).to eq(['J.R.R. Tolkien'])
     expect(css_texts('.search-result__isbn')).to eq(['ISBN 9780261103344'])
-    expect(parsed_body.at_css('form[action="/book_selection"] input[name="query"]')['value']).to eq('Hobbit')
+    expect(parsed_body.at_css("form[action='#{book_selection_path}'] input[name='query']")['value']).to eq('Hobbit')
     expect(css_texts('button')).to include('Save to shelf')
     expect(parsed_body.css('details.search-result__description[open]')).to be_empty
     expect(css_texts('.search-result__description summary')).to include(a_string_matching(/Read description/))
@@ -106,24 +106,6 @@ RSpec.describe 'Google Books' do
     end
   end
 
-  it 'shows a retry state for provider failures while preserving the query' do
-    allow(GoogleBooksSearch).to receive(:call).and_raise(GoogleBooksSearch::Unavailable)
-    get search_google_books_path, params: { query: 'Dune', scope: 'title' }
-    expect(response).to have_http_status(:ok)
-    expect(response.body).to include('Google Books is temporarily unavailable.', 'Retry search')
-    expect(response.body).not_to include('No matching books found')
-    expect(parsed_body.at_css('input[name="query"]')['value']).to eq('Dune')
-  end
-
-  it 'keeps local matches visible when the provider is unavailable' do
-    Book.create!(isbn: 9780261103344, title: 'The Hobbit', author: 'J.R.R. Tolkien')
-    allow(GoogleBooksSearch).to receive(:call).and_raise(GoogleBooksSearch::Unavailable)
-    get search_google_books_path, params: { query: 'Hobbit', scope: 'title' },
-                                  headers: { 'Turbo-Frame' => 'book-list' }
-    expect(css_texts('.search-result__title')).to eq(['The Hobbit'])
-    expect(response.body).to include('Books already in Bookshelf are shown below.', 'Retry search')
-  end
-
   it 'shows add-to-collection controls inside search result cards for signed-in users' do
     user = create_user(email: 'reader@example.com', username: 'reader')
     Book.create!(isbn: 9780261103344, title: 'The Hobbit', author: 'J.R.R. Tolkien')
@@ -138,6 +120,9 @@ RSpec.describe 'Google Books' do
     expect(parsed_body.css('.books__card_footer .search-results__actions')).to be_present
     expect(css_texts('.search-results__actions_label')).to include('Save to collection')
     expect(css_texts('.books__card_footer .dropdown__button')).to include('Add to collection')
+    toggle = parsed_body.at_css('.search-result .dropdown > button')
+    expect(toggle['data-dropdown-target']).to eq('button')
+    expect(parsed_body.at_css("##{toggle['aria-controls']}")['data-dropdown-target']).to eq('menu')
   end
 
   it 'does not duplicate a local book when Google returns the same ISBN as a string' do

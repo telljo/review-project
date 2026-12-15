@@ -48,6 +48,9 @@
         id="<%= sortable_options[:id] %>"
         data-controller="bookshelf<%= " #{sortable_options.dig(:data, :controller)}" if owner_view %>"
         <% if owner_view %>
+        data-action="formdata->sortable#preservePages"
+        data-shelf-slug="<%= shelf_slug %>"
+        data-shelf-page="<%= pagy.page %>"
         data-sortable-url="<%= sortable_options.dig(:data, :sortable_url) %>"
         data-sortable-source-id="<%= sortable_options.dig(:data, :sortable_source_id) %>"
         <% end %>
@@ -59,6 +62,7 @@
             owner_view:,
             shelf_slug: local_assigns[:shelf_slug],
             view_slug: local_assigns[:view_slug],
+            shelf_page: pagy&.page,
             show_actions: owner_view && local_assigns[:shelf_slug].present? %>
       <% end %>
 

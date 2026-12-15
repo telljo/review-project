@@ -1,7 +1,11 @@
 <% user_book = current_user&.user_books&.find_by(book_id: book.id) %>
 <div id="<%= book_collection_actions_dom_id(book) %>" class="book__collection">
   <section id="save-to-shelf" aria-label="Your bookshelf">
-    <% if current_user.blank? %>
+    <% if current_user.blank? && (resume_slug = params[:resume_shelf].presence_in(UserBook::USER_BOOK_STATUSES)) %>
+      <p class="book__save_hint" role="alert">Your session expired. Log in to continue saving this book to <%= UserBook::SLUGS_READABLE.fetch(resume_slug) %>.</p>
+      <%= button_to 'Log in to continue', book_selection_path, params: { book_id: book.id, slug: resume_slug },
+          class: 'btn btn--primary', form: { data: { turbo: false } } %>
+    <% elsif current_user.blank? %>
       <%= button_to 'Save to shelf', book_selection_path, params: { book_id: book.id },
           class: 'btn btn--primary', form: { data: { turbo: false } } %>
       <p class="book__save_hint">Create an account or log in to choose a shelf.</p>
