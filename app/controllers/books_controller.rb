@@ -11,20 +11,16 @@ class BooksController < ApplicationController
   def index
     @user = User.find_by(username: params[:username]) if params[:username].present?
     @slug = params[:slug]
-    @owner_view = @user.present? && user_signed_in? && @user == current_user
     if @user.present?
-      if @slug.present?
-        @pagy, @books = pagy(:offset, user_books_for(@slug), limit: USER_BOOKS_PER_SECTION)
-      else
-        load_paginated_bookshelf_sections(@user)
-      end
+      load_bookshelf_state(user: @user, slug: @slug)
     else
+      @owner_view = false
       @pagy, @books = pagy(:offset, Book.all.ordered, limit: BOOKS_PER_PAGE)
     end
   end
 
   def show
-    render :show, locals: { book: Book.find_by(id: params[:id]) || Book.find_by(slug: params[:isbn]) }
+    render :show, locals: { book: Book.find(params[:id]) }
   end
 
   def move
@@ -35,9 +31,7 @@ class BooksController < ApplicationController
     respond_to do |format|
       format.turbo_stream do
         flash.now[:notice] = message
-        load_bookshelf_state(user: current_user, slug: params[:view_slug])
-        @moved_from_slug = previous_slug
-        @moved_to_slug = @user_book.slug
+        reload_bookshelf(previous_slug)
       end
       format.html do
         redirect_back fallback_location: current_user_collection_path,
@@ -79,23 +73,20 @@ class BooksController < ApplicationController
     slug = attrs.delete(:slug)
     @search_result_footer_id = params[:search_result_footer_id]
 
-    ActiveRecord::Base.transaction do
-      @book = Book.find_or_initialize_by(isbn: attrs[:isbn])
-      @book.assign_attributes(attrs) if @book.new_record?
-      @book.save!
-
-      user_book = current_user.user_books.find_or_initialize_by(book: @book)
-      user_book.slug = slug
-      user_book.save!
-    end
+    @book = Book.new(attrs)
+    membership = current_user.shelve!(@book, slug:, move: params[:source] != 'search_results')
+    @book = membership.book
+    message = if membership.previously_new_record?
+                "#{@book.title} was added to your collection."
+              else
+                "#{@book.title} is on your #{UserBook::SLUGS_READABLE.fetch(membership.slug)} shelf."
+              end
 
     respond_to do |format|
-      format.html { redirect_to books_path, notice: "#{@book.title} was added to your collection." }
-      format.turbo_stream { flash.now[:notice] = "#{@book.title} was added to your collection." }
+      format.html { redirect_to books_path, notice: message }
+      format.turbo_stream { flash.now[:notice] = message }
     end
   rescue ActiveRecord::RecordInvalid
-    @book ||= Book.new(attrs.except(:isbn, :slug))
-
     respond_to do |format|
       format.html { render :new, status: :unprocessable_entity }
       format.turbo_stream do
@@ -109,11 +100,15 @@ class BooksController < ApplicationController
 
   def destroy
     @book = @user_book.book
-    @user_book.destroy
+    @removed_from_slug = @user_book.slug
+    @user_book.destroy!
 
     respond_to do |format|
       format.html { redirect_to books_path, notice: "#{@book.title} was removed from your collection." }
-      format.turbo_stream { flash.now[:notice] = "#{@book.title} was removed from your collection." }
+      format.turbo_stream do
+        flash.now[:notice] = "#{@book.title} was removed from your collection."
+        reload_bookshelf(@removed_from_slug) if params[:source] == 'bookshelf'
+      end
     end
   end
 
@@ -134,37 +129,37 @@ class BooksController < ApplicationController
     end.symbolize_keys
   end
 
-  def load_bookshelf_state(user:, slug: nil)
+  def load_bookshelf_state(user:, slug: nil, pagination_request: request)
     @user = user
     @slug = slug.presence
     @owner_view = @user.present? && user_signed_in? && @user == current_user
 
     if @slug.present?
-      @pagy, @books = pagy(:offset, user_books_for(@slug), limit: USER_BOOKS_PER_SECTION)
+      @pagy, @books = pagy(:offset, user_books_for(@slug), limit: USER_BOOKS_PER_SECTION, request: pagination_request)
     else
-      load_paginated_bookshelf_sections(@user)
+      load_paginated_bookshelf_sections(@user, pagination_request:)
     end
   end
 
-  def load_paginated_bookshelf_sections(user)
-    @read_pagy, @read_books = pagy(
-      :offset,
-      user_books_for(UserBook::READ, user:),
-      limit: USER_BOOKS_PER_SECTION,
-      page_key: 'read_page'
-    )
-    @books_in_progress_pagy, @books_in_progress = pagy(
-      :offset,
-      user_books_for(UserBook::READING, user:),
-      limit: USER_BOOKS_PER_SECTION,
-      page_key: 'reading_page'
-    )
-    @to_read_pagy, @to_read_books = pagy(
-      :offset,
-      user_books_for(UserBook::WANT_TO_READ, user:),
-      limit: USER_BOOKS_PER_SECTION,
-      page_key: 'want_to_read_page'
-    )
+  # Pagy must build links to the collection GET, never the PATCH or DELETE.
+  def reload_bookshelf(previous_slug)
+    pagination_params = params.permit(:page, :read_page, :reading_page, :want_to_read_page).to_h
+    slug = params[:view_slug].presence
+    page_key = slug ? 'page' : "#{previous_slug}_page"
+    count = user_books_for(slug || previous_slug, user: current_user).count
+    last_page = [(count.to_f / USER_BOOKS_PER_SECTION).ceil, 1].max
+    pagination_params[page_key] = pagination_params[page_key].to_i.clamp(1, last_page)
+    pagination_params['slug'] = slug if slug
+
+    pagination_request = { base_url: request.base_url, path: user_books_path(username: current_user.username), params: pagination_params }
+    load_bookshelf_state(user: current_user, slug:, pagination_request:)
+  end
+
+  def load_paginated_bookshelf_sections(user, pagination_request: request)
+    pagination_options = { limit: USER_BOOKS_PER_SECTION, request: pagination_request }
+    @read_pagy, @read_books = pagy(:offset, user_books_for(UserBook::READ, user:), page_key: 'read_page', **pagination_options)
+    @books_in_progress_pagy, @books_in_progress = pagy(:offset, user_books_for(UserBook::READING, user:), page_key: 'reading_page', **pagination_options)
+    @to_read_pagy, @to_read_books = pagy(:offset, user_books_for(UserBook::WANT_TO_READ, user:), page_key: 'want_to_read_page', **pagination_options)
   end
 
   def user_books_for(slug, user: @user)

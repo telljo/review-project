@@ -10,6 +10,10 @@ class Book < ApplicationRecord
 
   scope :ordered, -> { order(id: :desc) }
 
+  def missing_metadata?
+    title.blank? || author.blank?
+  end
+
   def average_review_score
     reviews.average(:rating)
   end

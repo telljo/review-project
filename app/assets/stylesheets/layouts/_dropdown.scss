@@ -97,5 +97,9 @@
         transform: none;
       }
     }
+
+    &--danger {
+      color: var(--color-danger);
+    }
   }
 }

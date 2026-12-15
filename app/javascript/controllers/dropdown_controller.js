@@ -2,32 +2,10 @@ import { Controller } from "@hotwired/stimulus"
 
 // Connects to data-controller="dropdown"
 export default class extends Controller {
-  static targets = ["menu", "buttonText", "checkbox", "button"]
+  static targets = ["menu", "checkbox", "button"]
 
   connect() {
     this.setExpanded(this.isOpen());
-
-    if (!this.hasButtonTextTarget) return;
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const slug = urlParams.get('slug');
-
-    if (!slug) {
-      this.buttonTextTarget.textContent = "All";
-      return;
-    }
-
-    switch(slug) {
-      case 'read':
-        this.buttonTextTarget.textContent = "Read";
-        break;
-      case 'reading':
-        this.buttonTextTarget.textContent = "Currently reading";
-        break;
-      case 'want_to_read':
-        this.buttonTextTarget.textContent = "Want to read";
-        break;
-    }
   }
 
   toggle() {

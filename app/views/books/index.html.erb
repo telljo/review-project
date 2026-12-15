@@ -1,5 +1,10 @@
-<div class="container container--wide container--no_style books__page" style="--bookshelf-plank-image: url('<%= asset_path("bookshelf-shelf.webp") %>');">
-  <% collection_owner = @user&.username.presence || "The library" %>
+<div class="container container--wide container--no_style books__page"
+     style="--bookshelf-plank-image: url('<%= asset_path('bookshelf-shelf.webp') %>');
+            --bookshelf-back-image: url('<%= asset_path('dark-shelf-tile.webp') %>');
+            --bookshelf-edge-image: url('<%= asset_path('light-shelf-edge.webp') %>');
+            --bookshelf-top-image: url('<%= asset_path('light-shelf-top.webp') %>');
+            --bookshelf-bottom-image: url('<%= asset_path('light-shelf-bottom.webp') %>');">
+  <% collection_owner = @user&.username.presence || "" %>
   <% page_title = if @user.present?
                     @slug.present? ? selected_bookshelf_label(@slug) : "Bookshelf"
                   else
@@ -8,8 +13,15 @@
 
   <section class="books__hero">
     <div class="books__hero_copy">
-      <p class="books__eyebrow"><%= collection_owner %></p>
       <h1 class="books__page_title"><%= page_title %></h1>
+      <p class="books__eyebrow">
+        <% if @user.present? %>
+          <%= link_to collection_owner, user_path(username: @user.username),
+              class: 'books__profile_link', aria: { label: "View #{@user.username}'s profile" } %>
+        <% else %>
+          <%= collection_owner %>
+        <% end %>
+      </p>
     </div>
 
     <% if @user.present? %>
@@ -23,7 +35,7 @@
         <% is_active = option[:slug].blank? ? @slug.blank? : option[:slug] == @slug %>
         <%= link_to option[:path],
             class: class_names("books__filter", "books__filter--active": is_active),
-            aria: { label: option[:label] } do %>
+            aria: { label: option[:label], current: (is_active ? 'page' : nil) } do %>
           <span class="books__filter_label books__filter_label--full"><%= option[:label] %></span>
           <span class="books__filter_label books__filter_label--short"><%= option[:short_label] %></span>
         <% end %>
@@ -32,7 +44,7 @@
 
     <% if @owner_view %>
       <p class="books__section_hint">
-          Drag or use the buttons to reorder or move books between shelves.
+        <%= @slug.present? ? 'Use the book menu to move a book to another shelf.' : 'Drag books between shelves or use the book menu to move them.' %>
       </p>
     <% end %>
   <% end %>

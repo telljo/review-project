@@ -7,7 +7,7 @@ the UI and PostgreSQL/Redis backing the app locally and in production.
 
 - Ruby 4.0.3
 - Bundler 4.0.6
-- Node.js 24.13.0
+- Node.js 24.13.0 or newer within the 24.x series
 - Yarn 1.22.19
 - PostgreSQL
 - Redis
@@ -26,7 +26,8 @@ watcher, the CSS watcher, and Redis when needed.
 
 - `bin/setup` installs gems and JS packages, then prepares the database.
 - `bin/dev` starts the local development stack.
-- `bundle exec rspec` runs the test suite.
+- `bundle exec rspec` runs the Rails tests.
+- `yarn test:js` runs the JavaScript tests.
 - `bundle exec rubocop` runs the Ruby linter.
 
 ## Production configuration

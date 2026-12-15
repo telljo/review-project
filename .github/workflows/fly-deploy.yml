@@ -62,6 +62,9 @@ jobs:
       - name: Build test assets
         run: yarn build && yarn build:css
 
+      - name: Run JavaScript tests
+        run: yarn test:js
+
       - name: Prepare test database
         run: bundle exec rails db:prepare
 

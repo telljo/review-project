@@ -6,49 +6,55 @@
   class: class_names("search-results", "search-results--loading": loading),
   src: frame_src,
   aria: { busy: loading ? "true" : "false" } do %>
+  <%= tag.div data: { search_response: true, query: @query, scope: @search_scope,
+                     failed: (@search_error.present? ? 'true' : nil), retry_at: @search_error&.retry_at&.iso8601(3) } do %>
   <% if loading %>
     <%= render "loading_list" %>
+  <% elsif @query_error.present? %>
+    <p role="alert" class="search-results__summary"><%= @query_error %></p>
   <% elsif @query.blank? %>
     <div class="search-results__empty">
       <% if @recently_added_books&.any? %>
         <%= render partial: 'books/recently_added' %>
       <% end %>
     </div>
-  <% elsif @search_results.present? %>
-    <header class="search-results__header">
-      <p class="search-results__eyebrow">Search Results</p>
-      <p class="search-results__summary">
-        Showing <strong><%= results_count %> <%= "book".pluralize(results_count) %></strong> for
-        <span class="search-results__query">"<%= @query %>"</span>
-        in <span class="search-results__scope"><%= GoogleBooksController::SEARCH_SCOPES.fetch(@search_scope, "Title") %></span> search.
-      </p>
-    </header>
-
-    <div class="search-results__grid">
-      <% @search_results.each do |book| %>
-        <% footer_content = nil %>
-        <% if current_user && book.isbn.present? %>
-          <% footer_content = capture { render "result_actions", book: book } %>
-        <% end %>
-
-        <article class="search-results__item">
-          <%= render "books/book",
-            book: book,
-            link_target: (book.persisted? ? book_path(book) : nil),
-            show_updated: false,
-            owner_view: false,
-            show_actions: false,
-            footer_content: footer_content %>
-        </article>
-      <% end %>
-    </div>
   <% else %>
-    <div class="search-results__empty empty-state">
-      <div class="empty-state__icon" aria-hidden="true">
-        <i class="fas fa-search"></i>
+    <% if @search_error %>
+      <div class="search-results__notice">
+        <div role="alert">
+          <p class="search-results__notice-title"><%= @search_error.message %></p>
+          <p data-recovery-detail><%= @search_results.present? ? 'Books already in Bookshelf are shown below.' : 'Your search is still here.' %></p>
+        </div>
+        <% if @search_error.retry_at %>
+          <p data-recovery-countdown role="timer" aria-live="off">You can retry in <%= @search_error.retry_after %> seconds.</p>
+        <% end %>
+        <button type="submit" form="google-books-search-form" class="btn btn--light" data-recovery-retry>Retry search</button>
       </div>
-      <p class="empty-state__text">No matching books found</p>
-      <p class="empty-state__subtext">Try a different title, author, or ISBN and submit another search right away.</p>
-    </div>
+    <% end %>
+    <% if @search_results.present? %>
+      <header class="search-results__header">
+        <p class="search-results__eyebrow">Search Results</p>
+        <p class="search-results__summary" role="status" aria-live="polite" aria-atomic="true">
+          Showing <strong><%= results_count %> <%= "book".pluralize(results_count) %></strong> for
+          <span class="search-results__query">"<%= @query %>"</span>
+          in <span class="search-results__scope"><%= GoogleBooksController::SEARCH_SCOPES.fetch(@search_scope, "Title") %></span> search.
+        </p>
+      </header>
+
+      <div class="search-results__grid">
+        <% @search_results.each do |book| %>
+          <%= render "result", book: book %>
+        <% end %>
+      </div>
+    <% elsif !@search_error %>
+      <div class="search-results__empty empty-state" role="status">
+        <div class="empty-state__icon" aria-hidden="true">
+          <i class="fas fa-search"></i>
+        </div>
+        <p class="empty-state__text">No matching books found</p>
+        <p class="empty-state__subtext">Try a different title, author, or ISBN and submit another search right away.</p>
+      </div>
+    <% end %>
+  <% end %>
   <% end %>
 <% end %>

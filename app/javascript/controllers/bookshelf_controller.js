@@ -44,13 +44,18 @@ export default class extends Controller {
 
     const items = Array.from(this.element.querySelectorAll(".books__item"))
     const rowBottoms = []
+    const gridTop = this.element.getBoundingClientRect().top - this.outer.getBoundingClientRect().top
 
     if (items.length > 0) {
       const rows = new Map()
 
       items.forEach((item) => {
         const rowKey = Math.round(item.offsetTop)
-        const itemBottom = item.offsetTop + item.offsetHeight
+        const cover = item.querySelector(".books__cover_wrap")
+        const itemRect = item.getBoundingClientRect()
+        const coverBottom = cover ? cover.getBoundingClientRect().bottom : itemRect.bottom
+        // Include anything above the cover, exclude the labels below it, and cancel the hover lift.
+        const itemBottom = gridTop + item.offsetTop + coverBottom - itemRect.top
         const previousBottom = rows.get(rowKey) || 0
         rows.set(rowKey, Math.max(previousBottom, itemBottom))
       })
@@ -59,8 +64,7 @@ export default class extends Controller {
     } else {
       const computed = getComputedStyle(this.element)
       const paddingBottom = parseFloat(computed.paddingBottom) || 0
-      const outerHeight = this.outer.clientHeight
-      rowBottoms.push(Math.max(0, outerHeight - paddingBottom))
+      rowBottoms.push(Math.max(0, gridTop + this.element.clientHeight - paddingBottom))
     }
 
     this.renderRows(rowBottoms)
