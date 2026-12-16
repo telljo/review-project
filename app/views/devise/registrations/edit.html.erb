@@ -12,7 +12,7 @@
         <section class="devise-form__section">
           <div class="devise-form__section_copy">
             <h2 class="devise-form__section_title">Profile</h2>
-            <p class="devise-form__section_text">These details appear with your account and help other readers find you.</p>
+            <p class="devise-form__section_text">Your username, shelves, reading status and reviews are public. Your email stays private.</p>
           </div>
 
           <%= f.input :username,
@@ -45,9 +45,9 @@
 
           <%= f.input :password,
                       label: "New password",
-                      hint: "Leave it blank if you don't want to change it.",
+                      hint: "Use at least #{User.password_length.min} characters, up to 72 bytes. Changing your password signs you out on other devices.",
                       required: false,
-                      input_html: { autocomplete: "new-password" } %>
+                      input_html: { autocomplete: "new-password", minlength: User.password_length.min } %>
 
           <%= f.input :password_confirmation,
                       label: "Confirm new password",

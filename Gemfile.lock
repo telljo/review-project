@@ -200,6 +200,7 @@ GEM
     parser (3.3.11.1)
       ast (~> 2.4.1)
       racc
+    password_blocklist (0.5.0)
     pg (1.4.4)
     pp (0.6.3)
       prettyprint
@@ -385,6 +386,7 @@ DEPENDENCIES
   mutex_m
   ostruct
   pagy (~> 43.5)
+  password_blocklist (~> 0.5.0)
   pg (~> 1.1)
   prism (~> 1.5)
   puma (~> 8.0)

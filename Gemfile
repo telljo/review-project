@@ -6,6 +6,7 @@ git_source(:github) { |repo| "https://github.com/#{repo}.git" }
 ruby '4.0.10'
 
 gem 'devise', '~> 5.0.4'
+gem 'password_blocklist', '~> 0.5.0'
 
 gem 'googlebooks'
 

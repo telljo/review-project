@@ -60,6 +60,27 @@ the existing `REDIS_URL` with a separate key namespace. During a Redis outage,
 limits apply independently on each server until the shared store recovers.
 Development and tests use in-memory counters.
 
+## Account and catalogue policies
+
+New and changed passwords require at least 15 characters and must fit within
+bcrypt's 72-byte limit. Common passwords are checked against a bundled list
+without sending passwords to a third party. Existing passwords continue to work.
+Changing a password revokes other sessions, including remembered logins.
+
+Sessions time out after 30 minutes of inactivity unless the reader selects
+Remember me, which lasts up to 14 days. Email verification and password resets
+remain disabled until transactional email is configured.
+
+Usernames, shelves, reading status and reviews are public. Rails filters search
+terms, signed result tokens, catalogue metadata and review content from request
+parameters in logs. Infrastructure access logs need their own retention and
+query-string policies.
+
+Saving an external result requires a server-signed snapshot valid for 30 minutes
+or an exact provider lookup after sign-in. Existing editions use the local
+catalogue. Only valid ISBN-13 records can be imported. ISBN-10 searches still
+work through Google Books. Cover images must use approved Google hosts and HTTPS.
+
 ## Deployment
 
 Pushes to `main` now build in GitHub Actions and automatically deploy to Fly.io

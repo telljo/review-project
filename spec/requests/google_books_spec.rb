@@ -148,18 +148,11 @@ RSpec.describe 'Google Books' do
     sign_in_as(user)
     footer_id = ApplicationController.helpers.search_result_actions_dom_id('9780261103344')
 
+    book = Book.new(isbn: 9780261103344, title: 'The Hobbit', author: 'J.R.R. Tolkien')
     post books_path,
          params: {
-           book: {
-             isbn: '9780261103344',
-             title: 'The Hobbit',
-             author: 'J.R.R. Tolkien',
-             description: 'A hobbit goes on an adventure.',
-             image_link: 'https://example.com/hobbit.jpg',
-             slug: UserBook::WANT_TO_READ
-           },
-           source: 'search_results',
-           search_result_footer_id: footer_id
+           book: { isbn: book.isbn, result_token: BookSearchResult.token_for(book), slug: UserBook::WANT_TO_READ },
+           source: 'search_results'
          },
          as: :turbo_stream
 

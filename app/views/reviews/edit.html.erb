@@ -2,11 +2,7 @@
   <div class="container">
     <div class="review">
       <div class="review__image">
-        <% if @review.book.image_link %>
-          <%= image_tag @review.book.image_link, class: "books__cover_image", alt: '' %>
-        <% else %>
-          <%= image_tag "no_cover.gif", class: "books__cover_image", alt: '' %>
-        <% end %>
+        <%= image_tag @review.book.cover_url || "no_cover.gif", class: "books__cover_image", alt: '' %>
       </div>
       <div class="review__content">
         <section class="review__section">

@@ -9,7 +9,7 @@
       <% books.each do |book| %>
         <li>
           <%= link_to book_path(book), class: 'profile-page__book' do %>
-            <%= image_tag book.image_link.presence || 'no_cover.gif', alt: '', loading: 'lazy' %>
+            <%= image_tag book.cover_url.presence || 'no_cover.gif', alt: '', loading: 'lazy' %>
             <div>
               <h3 title="<%= book.title %>"><%= book.title %></h3>
               <p class="profile-page__author"><%= book.author %></p>

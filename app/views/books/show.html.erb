@@ -5,7 +5,7 @@
   <%= link_to 'Browse books', books_path, class: 'book__back' %>
   <article class="book">
     <div class="book__aside">
-      <%= image_tag book.image_link.presence || 'no_cover.gif', class: 'book__cover-image', alt: '' %>
+      <%= image_tag book.cover_url.presence || 'no_cover.gif', class: 'book__cover-image', alt: '' %>
     </div>
     <header class="book__header">
       <h1 class="book__title"><%= book.title %></h1>

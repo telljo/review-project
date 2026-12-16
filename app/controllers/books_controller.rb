@@ -44,22 +44,7 @@ class BooksController < ApplicationController
   end
 
   def select
-    id = params[:id]
-    if id.present?
-      @book = Book.find_by(id:)
-    else
-      isbn = params[:isbn].strip
-      query_string = "isbn:#{isbn}"
-      gbook = GoogleBooksSearch.call(query_string, count: 1).first
-
-      @book = Book.new(
-        isbn:,
-        title: gbook.title,
-        author: gbook.authors,
-        description: gbook.description
-      )
-      @book.image_link = gbook.image_link(zoom: 5, curl: true) if gbook.image_link(zoom: 5, curl: true).present?
-    end
+    @book = Book.find(params[:id])
 
     respond_to do |format|
       format.turbo_stream { flash.now[:notice] = "#{@book.title} selected" }
@@ -71,11 +56,12 @@ class BooksController < ApplicationController
   end
 
   def create
-    attrs = normalized_create_book_params
-    slug = attrs.delete(:slug)
-    @search_result_footer_id = params[:search_result_footer_id]
+    selection = params.require(:book).permit(:isbn, :slug, :result_token)
+    slug = selection[:slug]
+    @book = BookSearchResult.resolve(selection[:isbn], selection[:result_token])
+    return save_failed('Please search again to refresh this book.') unless @book
 
-    @book = Book.new(attrs)
+    @search_result_footer_id = helpers.search_result_actions_dom_id(@book.isbn) if params[:source] == 'search_results'
     membership = current_user.shelve!(@book, slug:, move: params[:source] != 'search_results')
     @book = membership.book
     message = if membership.previously_new_record?
@@ -89,13 +75,7 @@ class BooksController < ApplicationController
       format.turbo_stream { flash.now[:notice] = message }
     end
   rescue ActiveRecord::RecordInvalid
-    respond_to do |format|
-      format.html { render :new, status: :unprocessable_entity }
-      format.turbo_stream do
-        flash.now[:alert] = "We couldn't add that book to your collection."
-        render :create, status: :unprocessable_entity
-      end
-    end
+    save_failed("We couldn't save this book. Choose a shelf and try again.")
   end
 
   def edit; end
@@ -121,14 +101,14 @@ class BooksController < ApplicationController
     @user_book = current_user.user_books.find_by_book_id!(params[:id])
   end
 
-  def create_book_params
-    params.require(:book).permit(:isbn, :slug, :title, :author, :description, :image_link)
-  end
-
-  def normalized_create_book_params
-    create_book_params.to_h.transform_values do |value|
-      value.is_a?(String) ? value.strip : value
-    end.symbolize_keys
+  def save_failed(message)
+    flash.now[:alert] = message
+    respond_to do |format|
+      format.html { render :new, status: :unprocessable_content }
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.prepend('flash', partial: 'layouts/flash'), status: :unprocessable_content
+      end
+    end
   end
 
   def load_bookshelf_state(user:, slug: nil, pagination_request: request)

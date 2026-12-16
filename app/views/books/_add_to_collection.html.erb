@@ -1,19 +1,4 @@
-<% source = local_assigns[:source] %>
-<% search_result_footer_id = search_result_actions_dom_id(book.isbn) if source == :search_results || source == "search_results" %>
-<% author_text =
-     if book.respond_to?(:authors) && book.authors.present?
-       Array(book.authors).join(", ")
-     else
-       book.author
-     end
-%>
-<% book_payload = {
-     isbn: book.isbn,
-     title: book.title,
-     author: author_text,
-     description: book.description,
-     image_link: book.image_link
-   } %>
+<% book_payload = { isbn: book.isbn, result_token: BookSearchResult.token_for(book) }.compact %>
 
 <div class="dropdown" data-controller="dropdown">
   <button type="button" class="dropdown__button" data-action="click->dropdown#toggle click@window->dropdown#hide"
@@ -24,32 +9,10 @@
     </svg>
   </button>
   <div id="collection-menu-<%= book.isbn %>" data-dropdown-target="menu" class="dropdown__menu">
-    <%= button_to "Read",
-      books_path,
-      method: :post,
-      params: {
-        book: book_payload.merge(slug: "read"),
-        source: source,
-        search_result_footer_id: search_result_footer_id
-      },
-      class: "dropdown__menu_item dropdown__button dropdown__button--in-list" %>
-    <%= button_to "Currently reading",
-      books_path,
-      method: :post,
-      params: {
-        book: book_payload.merge(slug: "reading"),
-        source: source,
-        search_result_footer_id: search_result_footer_id
-      },
-      class: "dropdown__menu_item dropdown__button dropdown__button--in-list" %>
-    <%= button_to "Want to read",
-      books_path,
-      method: :post,
-      params: {
-        book: book_payload.merge(slug: "want_to_read"),
-        source: source,
-        search_result_footer_id: search_result_footer_id
-      },
-      class: "dropdown__menu_item dropdown__button dropdown__button--in-list" %>
+    <% { 'Read' => 'read', 'Currently reading' => 'reading', 'Want to read' => 'want_to_read' }.each do |label, slug| %>
+      <%= button_to label, books_path, method: :post,
+          params: { book: book_payload.merge(slug:), source: source },
+          class: "dropdown__menu_item dropdown__button dropdown__button--in-list" %>
+    <% end %>
   </div>
 </div>
